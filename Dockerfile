@@ -28,4 +28,4 @@ EXPOSE 3107
 USER node
 HEALTHCHECK --interval=5s --timeout=3s --retries=20 \
   CMD node -e "fetch('http://127.0.0.1:3107/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "--max-old-space-size=384", "server.mjs"]
+CMD ["node", "--max-old-space-size=1024", "server.mjs"]
