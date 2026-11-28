@@ -1,25 +1,54 @@
 param(
-    # Released Runtime folder (from Reports-Web-WASM.zip: Reports-Web-WASM/WebAssembly/Runtime/reports.web)
     [Parameter(Mandatory = $true)][string]$Runtime,
-    [string]$Version = '1.0.0',
+    [Parameter(Mandatory = $true)][string]$Server,
+    [string]$Version = '1.3.1',
+    [ValidateSet('linux/amd64','linux/arm64')][string]$Platform = 'linux/amd64',
+    [string]$Tag,
     [switch]$Push
 )
-# Stage the released runtime into ./context (not committed) and build ghcr.io/reportsweb/engine.
 $ErrorActionPreference = 'Stop'
+(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $here = $PSScriptRoot
-$ctx = Join-Path $here 'context'
-if (Test-Path $ctx) { Remove-Item $ctx -Recurse -Force }
-New-Item -ItemType Directory "$ctx\reports.web" | Out-Null
-Copy-Item "$Runtime\server" "$ctx\server" -Recurse
-Get-ChildItem $Runtime -Force | Where-Object { $_.Name -ne 'server' } | ForEach-Object { Copy-Item $_.FullName "$ctx\reports.web\" -Recurse }
-foreach ($f in 'server.mjs', 'pao-reports.wasm', 'NotoSansCJKjp-Regular.otf') {
-    if (-not (Test-Path "$ctx\server\$f")) { throw "missing $f in $Runtime\server" }
+$Runtime = (Resolve-Path -LiteralPath $Runtime).Path
+$Server = (Resolve-Path -LiteralPath $Server).Path
+foreach ($f in 'server.mjs', 'pao-reports.wasm', 'NotoSansCJKjp-Regular.otf', 'package.json') {
+    if (-not (Test-Path -LiteralPath (Join-Path $Server $f))) { throw "missing $f in $Server" }
 }
+$ctx = [IO.Path]::GetFullPath((Join-Path $here 'context'))
+if ($ctx -ne ([IO.Path]::GetFullPath($here).TrimEnd('\') + '\context')) { throw 'Unsafe context path' }
+if (Test-Path -LiteralPath $ctx) { Remove-Item -LiteralPath $ctx -Recurse -Force }
+New-Item -ItemType Directory "$ctx\reports.web", "$ctx\server" | Out-Null
+Get-ChildItem -LiteralPath $Server -Force | Where-Object Name -ne 'node_modules' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$ctx\server\" -Recurse }
+Get-ChildItem -LiteralPath $Runtime -Force | Where-Object Name -ne 'server' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$ctx\reports.web\" -Recurse }
+# Measure the machine-wide average immediately before every build. Retry after five minutes.
+do {
+    $samples = 1..5 | ForEach-Object { (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime; Start-Sleep -Seconds 1 }
+    $cpu = ($samples | Measure-Object -Average).Average
+    Write-Host "CPU average: $cpu %"
+    if ($cpu -gt 60) { Start-Sleep -Seconds 300 }
+} while ($cpu -gt 60)
 $image = 'ghcr.io/reportsweb/engine'
-# docker writes progress to stderr; run it through cmd so PowerShell does not treat that as an error.
-cmd /c "docker build --build-arg VERSION=$Version -t ${image}:$Version -t ${image}:latest `"$here`" 2>&1"
-if ($LASTEXITCODE) { throw 'docker build failed' }
+$argsList = @('buildx', 'build', '--build-arg', "VERSION=$Version")
 if ($Push) {
-    cmd /c "docker push ${image}:$Version 2>&1"; if ($LASTEXITCODE) { throw 'push failed' }
-    cmd /c "docker push ${image}:latest 2>&1"; if ($LASTEXITCODE) { throw 'push failed' }
+    if ($Tag) { throw '-Tag cannot be combined with -Push' }
+    $argsList += @('--platform', 'linux/amd64,linux/arm64', '-t', "${image}:$Version", '-t', "${image}:latest", '--push')
+} else {
+    if (-not $Tag) { $Tag = "${image}:$Version" }
+    $argsList += @('--platform', $Platform, '-t', $Tag, '--load')
 }
+$argsList += $here
+# Paths are passed as quoted native arguments. Logs remain in the staging directory.
+$stdout = Join-Path $ctx 'build.stdout.log'
+$stderr = Join-Path $ctx 'build.stderr.log'
+$nativeArgs = $argsList | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }
+$process = Start-Process -FilePath docker -ArgumentList $nativeArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+try {
+    $null = $process.Handle
+    $process.PriorityClass = 'BelowNormal'
+    if (-not $process.WaitForExit(1800000)) {
+        & taskkill.exe /PID $process.Id /T /F | Out-Null
+        throw 'docker build timed out after 1800 seconds'
+    }
+    Get-Content -LiteralPath $stdout, $stderr
+    if ($process.ExitCode -ne 0) { throw "docker build failed: $($process.ExitCode)" }
+} finally { $process.Dispose() }
