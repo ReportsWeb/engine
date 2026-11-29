@@ -10,7 +10,7 @@ The Reports.Web report engine (C++ WebAssembly) as a Docker image. POST print da
 ## 起動 / Run
 
 ```sh
-docker run -d --name reports-web-engine -p 3107:3107 ghcr.io/reportsweb/engine:1.3.1
+docker run -d --name reports-web-engine -p 3107:3107 ghcr.io/reportsweb/engine:1.3.2
 curl http://127.0.0.1:3107/health        # {"status":"ok","engine":"C++ WebAssembly"}
 curl -X POST -H "Content-Type: application/json" --data-binary @print-data.json \
      http://127.0.0.1:3107/render/pdf -o report.pdf
@@ -41,7 +41,7 @@ PDF の応答には、読み取り時の知らせを `X-Reports-Image-Diagnostic
 
 ```sh
 docker volume create reports-web-runtime
-docker run --rm -u root -v reports-web-runtime:/export ghcr.io/reportsweb/engine:1.3.1 export-runtime
+docker run --rm -u root -v reports-web-runtime:/export ghcr.io/reportsweb/engine:1.3.2 export-runtime
 ```
 
 ## 体験版と製品版 / Trial and product
@@ -51,7 +51,7 @@ docker run --rm -u root -v reports-web-runtime:/export ghcr.io/reportsweb/engine
 This image is a trial build: output carries a red "SAMPLE" mark. Mount the license file delivered on purchase:
 
 ```sh
-docker run -d -p 3107:3107 -v /path/to/reports-web.license:/app/reports-web.license:ro ghcr.io/reportsweb/engine:1.3.1
+docker run -d -p 3107:3107 -v /path/to/reports-web.license:/app/reports-web.license:ro ghcr.io/reportsweb/engine:1.3.2
 ```
 
 開発用パソコン 1 台につき 1 ライセンス、運用環境はランタイムライセンスフリーです。
@@ -72,5 +72,5 @@ Pao@Office — https://www.pao.ac/ — info@pao.ac
 
 ```powershell
 .\build.ps1 -Runtime D:\release\Reports-Web-WASM\WebAssembly\Runtime\reports.web -Server D:\build\dist-server
-# 両 CPU を同じ 1.3.1 / latest タグで公開する場合だけ -Push を追加します。
+# 両 CPU を同じ 1.3.2 / latest タグで公開する場合だけ -Push を追加します。
 ```

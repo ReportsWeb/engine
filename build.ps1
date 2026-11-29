@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Runtime,
     [Parameter(Mandatory = $true)][string]$Server,
-    [string]$Version = '1.3.1',
+    [string]$Version = '1.3.2',
     [ValidateSet('linux/amd64','linux/arm64')][string]$Platform = 'linux/amd64',
     [string]$Tag,
     [switch]$Push
@@ -22,7 +22,7 @@ Get-ChildItem -LiteralPath $Server -Force | Where-Object Name -ne 'node_modules'
 Get-ChildItem -LiteralPath $Runtime -Force | Where-Object Name -ne 'server' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$ctx\reports.web\" -Recurse }
 # Measure the machine-wide average immediately before every build. Retry after five minutes.
 do {
-    $samples = 1..5 | ForEach-Object { (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime; Start-Sleep -Seconds 1 }
+    $samples = 1..3 | ForEach-Object { (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average; Start-Sleep -Seconds 5 }
     $cpu = ($samples | Measure-Object -Average).Average
     Write-Host "CPU average: $cpu %"
     if ($cpu -gt 60) { Start-Sleep -Seconds 300 }

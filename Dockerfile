@@ -23,7 +23,7 @@ COPY export-runtime /usr/local/bin/export-runtime
 RUN chmod 0755 /usr/local/bin/export-runtime && chown -R root:root /app /opt/reports.web && chmod -R a+rX /app /opt/reports.web
 
 FROM node:22-alpine
-ARG VERSION=1.3.1
+ARG VERSION=1.3.2
 
 LABEL org.opencontainers.image.title="Reports.Web engine" \
       org.opencontainers.image.description="Reports.Web report engine (C++ WebAssembly): PREPEJ JSON to PDF over HTTP, plus the browser designer/previewer runtime. Trial build." \
