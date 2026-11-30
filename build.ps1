@@ -31,7 +31,7 @@ $image = 'ghcr.io/reportsweb/engine'
 $argsList = @('buildx', 'build', '--build-arg', "VERSION=$Version")
 if ($Push) {
     if ($Tag) { throw '-Tag cannot be combined with -Push' }
-    $argsList += @('--platform', 'linux/amd64,linux/arm64', '-t', "${image}:$Version", '-t', "${image}:$($Version -replace '^(d+.d+)..*$','$1')", '-t', "${image}:latest", '--push')
+    $argsList += @('--platform', 'linux/amd64,linux/arm64', '-t', "${image}:$Version", '-t', "${image}:$($Version -replace '^(\d+\.\d+)\..*$','$1')", '-t', "${image}:latest", '--push')
 } else {
     if (-not $Tag) { $Tag = "${image}:$Version" }
     $argsList += @('--platform', $Platform, '-t', $Tag, '--load')
